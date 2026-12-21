@@ -22,10 +22,10 @@
 
   // World dimensions (meters)
   KD.WORLD = {
-    TERRAIN_SIZE: 5200,
-    TERRAIN_SEGMENTS: 224,
+    TERRAIN_SIZE: 5400,
+    TERRAIN_SEGMENTS: 132, // Large, crisp, clean low-poly facets (zero noisy gravel triangles + faster FPS!)
     OCEAN_SIZE: 18000,
-    OCEAN_SEGMENTS: 168,
+    OCEAN_SEGMENTS: 140,
     SEA_LEVEL: 0,
     CEILING_M: 2200,
     BOUNDARY_RADIUS: 2950,
