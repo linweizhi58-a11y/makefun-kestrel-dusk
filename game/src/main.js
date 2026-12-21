@@ -196,7 +196,7 @@
       this.cockpit.setVisible(isCockpit);
       this.aircraft.setExternalVisible(!isCockpit);
       if (isCockpit) {
-        this.camera.fov = 66;
+        this.camera.fov = 64;
         this.camera.updateProjectionMatrix();
       }
     }
@@ -275,8 +275,8 @@
         eyeLocal.y += sy - Math.max(0, st.gLoad - 1) * 0.015;
         const worldEye = eyeLocal.applyMatrix4(this.aircraft.group.matrixWorld);
         this.camera.position.copy(worldEye);
-        // Slight -6 deg pilot eye tilt frames the collimated HUD, horizon, AND all 3 backlit MFDs cleanly
-        const eyeTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.105);
+        // -13.5 deg pilot eye tilt frames wide-open horizon + collimated HUD + entire layered cockpit & pilot knees!
+        const eyeTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.235);
         this.camera.quaternion.copy(st.quaternion).multiply(eyeTilt);
         return;
       }
