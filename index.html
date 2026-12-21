@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KESTREL DUSK — Low-Poly Tactical Flight Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fullscreen WebGL Viewport -->
+  <div id="viewport"></div>
+
+  <!-- Clean Desktop Avionics HUD -->
+  <div id="hud-layer" class="hidden">
+    <!-- Top-Center 3-Cell Telemetry Strip -->
+    <div class="top-strip">
+      <div class="strip-cell">
+        <div class="strip-label">AIRSPEED</div>
+        <div class="strip-value"><span id="val-airspeed">265</span><span class="strip-unit">KTS</span></div>
+      </div>
+      <div class="strip-cell">
+        <div class="strip-label">ALTITUDE</div>
+        <div class="strip-value"><span id="val-altitude">0620</span><span class="strip-unit">FT</span></div>
+      </div>
+      <div class="strip-cell">
+        <div class="strip-label">HEADING</div>
+        <div class="strip-value"><span id="val-heading">090</span><span class="strip-unit" id="val-heading-dir">E</span></div>
+      </div>
+    </div>
+
+    <!-- Top-Left Mission Objective Card + Circular Tactical Radar -->
+    <div class="top-left-cluster">
+      <div class="mission-card">
+        <div class="mission-code" id="mission-code">SORTIE 01 · DUSK ARCHIPELAGO PATROL</div>
+        <div class="mission-title" id="mission-title">PATROL GATES</div>
+        <div class="mission-detail" id="mission-detail">0 / 5 CLEARED</div>
+        <div class="mission-meta">
+          <span id="mission-score">SCORE 0</span>
+          <span id="mission-timer">00:00</span>
+        </div>
+      </div>
+      <div class="radar-shell">
+        <canvas id="radar-canvas" width="160" height="160"></canvas>
+      </div>
+    </div>
+
+    <!-- Center Dynamic Warnings & Target Bracket -->
+    <div id="stall-warning" class="stall-warning hidden">STALL — ease the nose down</div>
+    <div id="hud-banner" class="hud-banner hidden"></div>
+    <div id="caution-strip" class="caution-strip"></div>
+
+    <div id="target-bracket" class="target-bracket hidden">
+      <div class="target-diamond"></div>
+      <div id="lock-ring" class="lock-ring"></div>
+      <div class="target-tag">
+        <div id="target-label">GATE 1</div>
+        <div id="target-dist">450 M</div>
+      </div>
+    </div>
+
+    <!-- Subtle Top-Right Performance Counter -->
+    <div id="fps-counter" class="fps-badge">60 FPS</div>
+
+    <!-- Right-Side Vertical Throttle + Config Pills -->
+    <div class="right-controls-cluster">
+      <div class="throttle-card">
+        <div class="throttle-title">THR</div>
+        <div id="throttle-mode" class="throttle-mode">MIL</div>
+        <div class="throttle-track">
+          <div class="throttle-ab-line" title="Afterburner Gate"></div>
+          <div id="throttle-fill" class="throttle-fill"></div>
+        </div>
+        <div id="throttle-val" class="throttle-val">72%</div>
+      </div>
+      <div class="config-pills">
+        <div id="pill-flaps" class="cfg-pill">FLAPS</div>
+        <div id="pill-gear" class="cfg-pill">GEAR</div>
+        <div id="pill-cam" class="cfg-pill active">CHASE</div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Fuel & Airframe Integrity Bars -->
+    <div class="status-bars-card">
+      <div class="bar-row">
+        <div class="bar-head"><span>FUEL</span><span id="fuel-val">100%</span></div>
+        <div class="bar-track"><div id="fuel-fill" class="bar-fill fuel" style="width:100%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-head"><span>AIRFRAME</span><span id="hull-val">100%</span></div>
+        <div class="bar-track"><div id="hull-fill" class="bar-fill hull" style="width:100%"></div></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Center Keybind Strip -->
+    <div class="key-strip">
+      <kbd>W/S</kbd> Pitch &nbsp;·&nbsp; <kbd>A/D</kbd> Roll &nbsp;·&nbsp; <kbd>Q/E</kbd> Yaw &nbsp;·&nbsp;
+      <kbd>Shift/Ctrl</kbd> Throttle &nbsp;·&nbsp; <kbd>F</kbd> Flaps &nbsp;·&nbsp; <kbd>G</kbd> Gear &nbsp;·&nbsp;
+      <kbd>B</kbd> Brake &nbsp;·&nbsp; <kbd>Space</kbd> Lock Pulse &nbsp;·&nbsp; <kbd>C</kbd> Camera
+    </div>
+  </div>
+
+  <!-- Title / Sortie Selection Menu -->
+  <div id="screen-menu" class="overlay-screen">
+    <div class="menu-panel">
+      <div class="brand-eyebrow">KF-24 KESTREL · SOLARA ARCHIPELAGO AIR WING</div>
+      <h1 class="brand-title">KESTREL DUSK</h1>
+      <p class="brand-sub">
+        Low-poly tactical flight simulator. Manage airspeed, turn energy, fuel burn, and precision glideslope landings at Cape Vernal Airbase.
+      </p>
+
+      <div class="sortie-grid">
+        <button class="sortie-card" data-sortie="0">
+          <span class="sortie-badge">SORTIE 01 · GOLDEN DUSK</span>
+          <h3>Dusk Archipelago Patrol</h3>
+          <p>Thread aerial patrol gates over Saffron Ridge &amp; Aurelia Atoll, radar-lock 3 target drones, and land on Cape Vernal Runway 09.</p>
+          <span class="sortie-launch">LAUNCH SORTIE &rarr;</span>
+        </button>
+
+        <button class="sortie-card" data-sortie="1">
+          <span class="sortie-badge">SORTIE 02 · LATE DUSK</span>
+          <h3>Basalt Canyon Intercept</h3>
+          <p>High-speed low-altitude run through sheer canyon walls with 64% tactical fuel. Balance afterburner vs Bingo Fuel RTB.</p>
+          <span class="sortie-launch">LAUNCH SORTIE &rarr;</span>
+        </button>
+
+        <button class="sortie-card" data-sortie="2">
+          <span class="sortie-badge">SORTIE 03 · NIGHT IFR</span>
+          <h3>Vespera Night Recon</h3>
+          <p>Navigate gusting crosswinds &amp; rain over lit harbor towns and Caldera Lighthouse, then fly a PAPI-guided night landing.</p>
+          <span class="sortie-launch">LAUNCH SORTIE &rarr;</span>
+        </button>
+      </div>
+
+      <div class="controls-summary">
+        <span><strong>Flight:</strong> W/S or ↑/↓ Pitch · A/D or ←/→ Roll · Q/E Yaw</span>
+        <span><strong>Engine:</strong> Shift / Ctrl / Scroll Throttle</span>
+        <span><strong>Systems:</strong> F Flaps · G Gear · B Brake · Space Intercept · C Cockpit/Chase · Esc Pause</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="screen-pause" class="overlay-screen hidden">
+    <div class="modal-panel">
+      <h2>FLIGHT PAUSED</h2>
+      <p class="modal-sub">KF-24 Kestrel avionics standby. Press Esc or click Resume to continue sortie.</p>
+      <div class="btn-row">
+        <button id="btn-resume" class="btn primary">RESUME FLIGHT</button>
+        <button id="btn-restart-pause" class="btn">RESTART SORTIE</button>
+        <button id="btn-menu-pause" class="btn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mission Complete / Landing Debrief Modal -->
+  <div id="screen-debrief" class="overlay-screen hidden">
+    <div class="modal-panel">
+      <div id="debrief-grade" class="grade-circle">S</div>
+      <h2 id="debrief-title">SORTIE COMPLETE</h2>
+      <div id="debrief-grid" class="debrief-grid"></div>
+      <div class="btn-row">
+        <button id="btn-next-sortie" class="btn primary">NEXT SORTIE</button>
+        <button id="btn-replay-debrief" class="btn">FLY AGAIN</button>
+        <button id="btn-menu-debrief" class="btn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crash Screen Modal -->
+  <div id="screen-crash" class="overlay-screen hidden">
+    <div class="modal-panel crash">
+      <h2 style="color:#ff6b57">AIRCRAFT LOST</h2>
+      <p id="crash-reason" class="modal-sub" style="color:#ffcaa8;font-weight:700;">TERRAIN IMPACT</p>
+      <p id="crash-summary" class="modal-sub"></p>
+      <div class="btn-row">
+        <button id="btn-retry-crash" class="btn primary">RETRY SORTIE</button>
+        <button id="btn-menu-crash" class="btn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendored Three.js (zero network requests) + Modular Game Architecture -->
+  <script src="vendor/three.min.js"></script>
+  <script src="src/config.js"></script>
+  <script src="src/sky.js"></script>
+  <script src="src/ocean.js"></script>
+  <script src="src/terrain.js"></script>
+  <script src="src/aircraft.js"></script>
+  <script src="src/cockpit.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/missions.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/radar.js"></script>
+  <script src="src/hud.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

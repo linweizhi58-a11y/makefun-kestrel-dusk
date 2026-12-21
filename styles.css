@@ -1,0 +1,714 @@
+/* KESTREL DUSK — Clean Tactical Desktop Avionics HUD & Overlays */
+:root {
+  --glass-bg: rgba(12, 18, 28, 0.72);
+  --glass-border: rgba(142, 232, 200, 0.34);
+  --hud-green: #64ffb2;
+  --hud-cyan: #5ee3ff;
+  --hud-amber: #ffbe4d;
+  --hud-coral: #ff5b45;
+  --hud-text: #f3f6fa;
+  --hud-muted: #9eb3c4;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #141926;
+  color: var(--hud-text);
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== HUD LAYER ==================== */
+#hud-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Top-Center 3-Cell Avionics Data Strip (AIRSPEED / ALTITUDE / HEADING) */
+.top-strip {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+  padding: 5px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.36);
+}
+
+.strip-cell {
+  min-width: 132px;
+  padding: 5px 16px 6px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 6px;
+}
+
+.strip-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--hud-muted);
+}
+
+.strip-value {
+  font-family: "Consolas", "Cascadia Mono", monospace;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(100, 255, 178, 0.25);
+}
+
+.strip-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hud-green);
+  letter-spacing: 0.12em;
+  margin-left: 4px;
+}
+
+/* Top-Left Mission Card + Circular Radar Minimap */
+.top-left-cluster {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.mission-card {
+  width: 264px;
+  padding: 10px 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-left: 3px solid var(--hud-amber);
+  border-radius: 9px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+}
+
+.mission-code {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--hud-amber);
+  margin-bottom: 3px;
+}
+
+.mission-title {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.mission-detail {
+  font-size: 12px;
+  color: #d6e4ee;
+  margin-top: 2px;
+}
+
+.mission-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: "Consolas", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hud-green);
+}
+
+.mission-meta .warn {
+  color: var(--hud-coral);
+}
+
+.radar-shell {
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+}
+
+#radar-canvas {
+  display: block;
+  width: 146px;
+  height: 146px;
+}
+
+/* Center Warnings & Transient Banners */
+.stall-warning {
+  position: absolute;
+  top: 102px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 24px;
+  background: rgba(175, 28, 22, 0.92);
+  border: 2px solid #ff9a7b;
+  border-radius: 8px;
+  font-family: "Consolas", monospace;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 28px rgba(255, 72, 48, 0.65);
+  animation: pulseAlert 0.65s infinite alternate;
+}
+
+@keyframes pulseAlert {
+  from { opacity: 0.85; transform: translateX(-50%) scale(0.99); }
+  to { opacity: 1.0; transform: translateX(-50%) scale(1.02); }
+}
+
+.hud-banner {
+  position: absolute;
+  top: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 20px;
+  background: rgba(14, 24, 38, 0.84);
+  border: 1px solid rgba(255, 194, 92, 0.6);
+  border-radius: 7px;
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #ffdf9e;
+}
+
+.caution-strip {
+  position: absolute;
+  top: 148px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+
+.caution {
+  padding: 4px 12px;
+  border-radius: 5px;
+  font-family: "Consolas", monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.caution.red { background: rgba(205, 36, 30, 0.9); color: #fff; border: 1px solid #ff9488; }
+.caution.amber { background: rgba(196, 118, 18, 0.9); color: #fff; border: 1px solid #ffdd8a; }
+.caution.green { background: rgba(20, 128, 78, 0.9); color: #eafff4; border: 1px solid #72ffb9; }
+
+/* Right-Side Vertical Throttle Column */
+.right-controls-cluster {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.throttle-card {
+  width: 66px;
+  padding: 10px 8px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.throttle-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--hud-muted);
+}
+
+.throttle-mode {
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--hud-green);
+}
+
+.throttle-mode.ab {
+  color: #ff863b;
+}
+
+.throttle-track {
+  position: relative;
+  width: 22px;
+  height: 156px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.throttle-ab-line {
+  position: absolute;
+  top: 20%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 136, 59, 0.85);
+  z-index: 2;
+}
+
+.throttle-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 70%;
+  background: linear-gradient(to top, #2bbf86, #64ffb2);
+  transition: background 0.12s ease;
+}
+
+.throttle-fill.ab {
+  background: linear-gradient(to top, #36cf8e 0%, #ffb347 72%, #ff5a36 100%);
+}
+
+.throttle-val {
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.config-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 66px;
+}
+
+.cfg-pill {
+  padding: 4px 0;
+  text-align: center;
+  border-radius: 6px;
+  font-family: "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: var(--glass-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--hud-muted);
+}
+
+.cfg-pill.active {
+  background: rgba(26, 128, 92, 0.82);
+  border-color: var(--hud-green);
+  color: #ffffff;
+}
+
+/* Bottom-Right Fuel & Airframe Status Bars */
+.status-bars-card {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  width: 230px;
+  padding: 10px 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #d7e7f2;
+}
+
+.bar-track {
+  height: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.1s linear;
+}
+
+.bar-fill.fuel {
+  background: linear-gradient(90deg, #34a8d8, #63ecff);
+}
+.bar-fill.fuel.low {
+  background: linear-gradient(90deg, #e03c2f, #ff9944);
+}
+
+.bar-fill.hull {
+  background: linear-gradient(90deg, #2ec27e, #6affb6);
+}
+.bar-fill.hull.mid {
+  background: linear-gradient(90deg, #e09524, #ffd257);
+}
+.bar-fill.hull.low {
+  background: linear-gradient(90deg, #d93026, #ff6854);
+}
+
+/* Subtle Top-Right FPS badge */
+.fps-badge {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(12, 18, 28, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a9c4d6;
+}
+
+/* Bottom-Center Compact Key Hints */
+.key-strip {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(10, 16, 25, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  color: #c2d4e2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.key-strip kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: "Consolas", monospace;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+/* 3D Projected Target Diamond Bracket */
+.target-bracket {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.target-diamond {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--hud-amber);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(255, 190, 77, 0.5);
+}
+
+.target-bracket.locking .target-diamond {
+  border-color: var(--hud-coral);
+}
+
+.target-bracket.locked .target-diamond {
+  border-color: var(--hud-green);
+  box-shadow: 0 0 16px rgba(100, 255, 178, 0.8);
+}
+
+.lock-ring {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  border: 2px dashed #ff684d;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.target-tag {
+  position: absolute;
+  left: 20px;
+  top: -14px;
+  white-space: nowrap;
+  font-family: "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe3a8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* ==================== MENU & OVERLAY SCREENS ==================== */
+.overlay-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(16, 22, 36, 0.38), rgba(10, 14, 24, 0.78));
+  backdrop-filter: blur(4px);
+}
+
+.menu-panel {
+  width: min(940px, 92vw);
+  padding: 32px 36px;
+  background: rgba(14, 20, 32, 0.82);
+  border: 1px solid rgba(255, 196, 142, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.brand-eyebrow {
+  font-family: "Consolas", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #ffba7a;
+  margin-bottom: 6px;
+}
+
+.brand-title {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  background: linear-gradient(90deg, #ffffff 0%, #ffd5a8 65%, #ff8b66 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.brand-sub {
+  font-size: 14px;
+  color: #c2d2e0;
+  margin-top: 8px;
+  margin-bottom: 24px;
+}
+
+.sortie-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.sortie-card {
+  text-align: left;
+  padding: 16px 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.sortie-card:hover {
+  transform: translateY(-3px);
+  border-color: #ffba7a;
+  background: rgba(255, 178, 112, 0.12);
+}
+
+.sortie-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-family: "Consolas", monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  background: rgba(255, 178, 102, 0.2);
+  color: #ffcb8c;
+  margin-bottom: 8px;
+}
+
+.sortie-card h3 {
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.sortie-card p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #b9cad8;
+}
+
+.sortie-launch {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: "Consolas", monospace;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--hud-green);
+  letter-spacing: 0.1em;
+}
+
+.controls-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  color: #b4c7d6;
+}
+
+.controls-summary strong {
+  color: #ffffff;
+}
+
+/* Modal panels for Pause, Debrief & Crash */
+.modal-panel {
+  width: min(480px, 90vw);
+  padding: 28px 32px;
+  background: rgba(14, 20, 32, 0.9);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  text-align: center;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.6);
+}
+
+.modal-panel.crash {
+  border-color: rgba(255, 91, 69, 0.65);
+}
+
+.grade-circle {
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 3px solid var(--hud-green);
+  background: rgba(100, 255, 178, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Consolas", monospace;
+  font-size: 44px;
+  font-weight: 900;
+  color: var(--hud-green);
+}
+
+.modal-panel h2 {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: #b8c9d8;
+  margin-bottom: 18px;
+}
+
+.debrief-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 16px 0 22px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 9px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+}
+
+.stat-row span { color: #a7bac9; }
+.stat-row strong { color: #ffffff; }
+
+.btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, #e86b42, #f2a44c);
+  border-color: #ffd39c;
+  color: #16141a;
+}
+
+.btn:hover {
+  filter: brightness(1.12);
+}
