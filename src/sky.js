@@ -89,26 +89,25 @@
             vec3 dir = normalize(vWorldDir);
             float h = clamp(dir.y, -0.15, 1.0);
 
-            // Multi-band sunset/night gradient
-            vec3 lowGrad = mix(uHorizon, uMid, smoothstep(0.0, 0.24, max(h, 0.0)));
-            vec3 skyCol = mix(lowGrad, uZenith, smoothstep(0.18, 0.78, max(h, 0.0)));
+            // Multi-band luminous sunset / night gradient
+            vec3 lowGrad = mix(uHorizon, uMid, smoothstep(0.0, 0.28, max(h, 0.0)));
+            vec3 skyCol = mix(lowGrad, uZenith, smoothstep(0.22, 0.82, max(h, 0.0)));
 
-            // Horizon warm atmospheric scatter band
-            float horizonBand = exp(-abs(h) * 8.5);
+            // Broad warm golden horizon scatter + directional backlit bloom
+            float horizonBand = exp(-abs(h) * 6.5);
             float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
 
-            // Directional sunset peach-gold glow around the sun
-            float mieWide = pow(sunAmt, 4.0) * 0.42;
-            float mieTight = pow(sunAmt, 36.0) * 0.65;
-            float discEdge = uIsNight > 0.5 ? 0.9991 : 0.9982;
-            float sunDisc = smoothstep(discEdge, discEdge + 0.0007, sunAmt);
+            float mieWide = pow(sunAmt, 3.2) * 0.28;
+            float mieTight = pow(sunAmt, 24.0) * 0.30;
+            float discEdge = uIsNight > 0.5 ? 0.9991 : 0.9983;
+            float sunDisc = smoothstep(discEdge, discEdge + 0.0008, sunAmt);
 
-            skyCol += uGlow * (mieWide * (0.45 + 0.55 * horizonBand) + mieTight);
-            skyCol = mix(skyCol, vec3(1.0, 0.97, 0.88), sunDisc * (uIsNight > 0.5 ? 0.9 : 1.0));
+            skyCol += uGlow * (mieWide * (0.42 + 0.58 * horizonBand) + mieTight);
+            skyCol = mix(skyCol, vec3(1.0, 0.96, 0.86), sunDisc * (uIsNight > 0.5 ? 0.9 : 0.82));
 
-            // Below horizon tint matching distant sea/fog
+            // Below horizon tint matching luminous misty sea
             if (h < 0.0) {
-              skyCol = mix(uHorizon, uMid * 0.55, smoothstep(0.0, -0.12, h));
+              skyCol = mix(uHorizon, uMid * 0.75, smoothstep(0.0, -0.14, h));
             }
 
             gl_FragColor = vec4(skyCol, 1.0);
@@ -224,38 +223,46 @@
       });
       this.cloudMat = cloudMat;
 
-      // Helper: build one sculpted faceted cumulus cloud cluster
+      // Helper: build one sculpted crystalline flat-bottomed polyhedral cumulus formation
       const createCloudCluster = (scaleX, scaleY, scaleZ, puffs) => {
         const cluster = new THREE.Group();
-        const baseGeo = new THREE.DodecahedronGeometry(1, 0);
-        // Flatten bottom half of dodecahedron so cumulus sits on a flat condensation deck
+        // Subdivided icosahedron (detail 1) creates crisp faceted polygonal crystal-cumulus planes
+        const baseGeo = new THREE.IcosahedronGeometry(1, 1);
         const pos = baseGeo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
-          const y = pos.getY(i);
-          if (y < -0.18) {
-            pos.setY(i, -0.18 + (y + 0.18) * 0.18);
+          let x = pos.getX(i);
+          let y = pos.getY(i);
+          let z = pos.getZ(i);
+          // Flat condensation deck underneath + crisp slightly jagged crystal top
+          if (y < -0.12) {
+            y = -0.12 + (y + 0.12) * 0.14;
+          } else {
+            const j = (KD.hash2D(Math.round(x * 13), Math.round(z * 13)) - 0.5) * 0.18;
+            y += j;
           }
+          pos.setXYZ(i, x, y, z);
         }
         baseGeo.computeVertexNormals();
 
         for (let p = 0; p < puffs; p++) {
           const mesh = new THREE.Mesh(baseGeo, cloudMat);
           const frac = p / Math.max(1, puffs - 1);
-          const spread = (frac - 0.5) * 2.1;
-          const sx = scaleX * (0.45 + (1 - Math.abs(spread) * 0.5) * 0.65) * (0.85 + rng() * 0.35);
-          const sy = scaleY * (0.55 + (1 - Math.abs(spread) * 0.65) * 0.8) * (0.8 + rng() * 0.4);
-          const sz = scaleZ * (0.65 + rng() * 0.55);
+          const spread = (frac - 0.5) * 2.0;
+          const arch = 1.0 - Math.abs(spread) * 0.55;
+          const sx = scaleX * (0.42 + arch * 0.68) * (0.85 + rng() * 0.3);
+          const sy = scaleY * (0.48 + arch * 0.85) * (0.85 + rng() * 0.35);
+          const sz = scaleZ * (0.62 + rng() * 0.52);
 
           mesh.scale.set(sx, sy, sz);
           mesh.position.set(
-            spread * scaleX * 1.15 + (rng() - 0.5) * scaleX * 0.45,
-            (1 - Math.abs(spread)) * scaleY * 0.32 + (rng() - 0.35) * scaleY * 0.25,
-            (rng() - 0.5) * scaleZ * 0.95
+            spread * scaleX * 1.08 + (rng() - 0.5) * scaleX * 0.32,
+            arch * scaleY * 0.28 + (rng() - 0.35) * scaleY * 0.18,
+            (rng() - 0.5) * scaleZ * 0.65
           );
           mesh.rotation.set(
-            (rng() - 0.5) * 0.22,
+            (rng() - 0.5) * 0.16,
             rng() * Math.PI * 2,
-            (rng() - 0.5) * 0.18
+            (rng() - 0.5) * 0.14
           );
           cluster.add(mesh);
         }
@@ -265,15 +272,15 @@
       this.cloudGroup = new THREE.Group();
       this.group.add(this.cloudGroup);
 
-      // Distribute 44 stately cloud decks around the archipelago & horizon
-      for (let i = 0; i < 44; i++) {
-        const ring = i < 16 ? 1 : 2;
-        const radius = ring === 1 ? 900 + rng() * 2200 : 2800 + rng() * 3400;
-        const angle = (i / (ring === 1 ? 16 : 28)) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-        const alt = ring === 1 ? 390 + rng() * 340 : 460 + rng() * 520;
-        const sx = 85 + rng() * 140;
-        const sy = 26 + rng() * 42;
-        const sz = 65 + rng() * 105;
+      // Distribute 48 stately polyhedral cloud decks across mid and upper dusk sky
+      for (let i = 0; i < 48; i++) {
+        const ring = i < 18 ? 1 : 2;
+        const radius = ring === 1 ? 820 + rng() * 2100 : 2500 + rng() * 3400;
+        const angle = (i / (ring === 1 ? 18 : 30)) * Math.PI * 2 + (rng() - 0.5) * 0.42;
+        const alt = ring === 1 ? 340 + rng() * 320 : 420 + rng() * 520;
+        const sx = 105 + rng() * 155;
+        const sy = 36 + rng() * 52;
+        const sz = 75 + rng() * 115;
         const puffs = 4 + Math.floor(rng() * 4);
 
         const cluster = createCloudCluster(sx, sy, sz, puffs);

@@ -78,13 +78,13 @@
         const detail = KD.fbm2D(x * 0.0032 + i * 13.7, z * 0.0032 + i * 9.2, 4);
         let rawH = falloff * isl.peak * (0.82 + 0.34 * detail * isl.ridge);
 
-        // Stepped terrace quantization above beach level for iconic low-poly look
-        if (rawH > 7.0) {
-          const step = isl.terrace;
+        // Crisp stepped terrace plateaus (warm sunlit olive ledges + darker cliff risers)
+        if (rawH > 6.0) {
+          const step = isl.terrace * 0.68;
           const tLevel = Math.floor(rawH / step) * step;
           const frac = (rawH - tLevel) / step;
-          const terraced = tLevel + KD.smoothstep(0.58, 0.96, frac) * step;
-          rawH = KD.lerp(rawH, terraced, 0.62);
+          const terraced = tLevel + KD.smoothstep(0.68, 0.96, frac) * step;
+          rawH = KD.lerp(rawH, terraced, 0.82);
         }
 
         const candidate = rawH - 8.0 * (1 - falloff);
@@ -150,16 +150,17 @@
       const colors = new Float32Array(gPos.count * 3);
       const cTmp = new THREE.Color();
 
-      // Palette tuned to rich warm dusk low-poly aesthetic (converted to linear for sRGB renderer!)
-      const cSeabed = new THREE.Color(0x284e57);
-      const cSand = new THREE.Color(0xe3b176);
-      const cLowGrass = new THREE.Color(0x4b7038);
-      const cMidGrass = new THREE.Color(0x6d7d3a);
-      const cHighOchre = new THREE.Color(0xa66e43);
-      const cPeak = new THREE.Color(0xc9a07b);
-      const cCliffWarm = new THREE.Color(0x82493a);
-      const cCliffDark = new THREE.Color(0x47353f);
-      const cAirbaseApron = new THREE.Color(0x525c50);
+      // Painterly low-poly coastal palette: turquoise shoal -> pale shoreline foam -> warm cream beach -> olive terraces -> sculpted tan/umber cliffs
+      const cSeabed = new THREE.Color(0x4b878c);
+      const cFoam = new THREE.Color(0xf0e8d8);
+      const cSand = new THREE.Color(0xe6be8a);
+      const cLowGrass = new THREE.Color(0x6e8538);
+      const cMidGrass = new THREE.Color(0x83963e);
+      const cHighOchre = new THREE.Color(0xb08a4c);
+      const cPeak = new THREE.Color(0xd1b388);
+      const cCliffWarm = new THREE.Color(0x9e7459);
+      const cCliffDark = new THREE.Color(0x69504a);
+      const cAirbaseApron = new THREE.Color(0x5b6654);
 
       for (let i = 0; i < gPos.count; i += 3) {
         const ax = gPos.getX(i), ay = gPos.getY(i), az = gPos.getZ(i);
@@ -171,23 +172,25 @@
         const avgZ = (az + bz + cz) / 3;
         const ny = gNorm.getY(i);
 
-        // Determine biome/elevation color
-        if (avgY < 0.4) {
-          cTmp.copy(cSeabed).lerp(cSand, KD.smoothstep(-5, 0.4, avgY));
-        } else if (avgY < 6.8) {
-          cTmp.copy(cSand).lerp(cLowGrass, KD.smoothstep(3.8, 6.8, avgY));
-        } else if (avgY < 52) {
-          cTmp.copy(cLowGrass).lerp(cMidGrass, KD.smoothstep(18, 52, avgY));
-        } else if (avgY < 135) {
-          cTmp.copy(cMidGrass).lerp(cHighOchre, KD.smoothstep(52, 135, avgY));
+        // Determine biome/elevation color with crisp shoreline foam & warm beaches
+        if (avgY < -0.6) {
+          cTmp.copy(cSeabed);
+        } else if (avgY < 1.1) {
+          cTmp.copy(cFoam).lerp(cSand, KD.smoothstep(0.1, 1.1, avgY));
+        } else if (avgY < 7.2) {
+          cTmp.copy(cSand).lerp(cLowGrass, KD.smoothstep(4.2, 7.2, avgY));
+        } else if (avgY < 58) {
+          cTmp.copy(cLowGrass).lerp(cMidGrass, KD.smoothstep(18, 58, avgY));
+        } else if (avgY < 140) {
+          cTmp.copy(cMidGrass).lerp(cHighOchre, KD.smoothstep(58, 140, avgY));
         } else {
-          cTmp.copy(cHighOchre).lerp(cPeak, KD.smoothstep(135, 245, avgY));
+          cTmp.copy(cHighOchre).lerp(cPeak, KD.smoothstep(140, 245, avgY));
         }
 
-        // Steep slopes become dramatic layered volcanic/terracotta cliffs
-        if (avgY > 2.2 && ny < 0.84) {
-          const cliffAmt = KD.smoothstep(0.84, 0.56, ny);
-          const cliffBand = Math.sin(avgY * 0.14) * 0.5 + 0.5;
+        // Steep slopes & terrace risers become angular warm-brown/tan sculpted cliffs
+        if (avgY > 2.2 && ny < 0.87) {
+          const cliffAmt = KD.smoothstep(0.87, 0.58, ny);
+          const cliffBand = Math.sin(avgY * 0.16) * 0.5 + 0.5;
           const cliffCol = cCliffDark.clone().lerp(cCliffWarm, cliffBand);
           cTmp.lerp(cliffCol, cliffAmt * 0.92);
         }
@@ -656,40 +659,55 @@
       }
 
       // Tree trunks (InstancedMesh #1)
-      const trunkGeo = new THREE.CylinderGeometry(0.65, 1.15, 5.2, 5);
-      trunkGeo.translate(0, 2.6, 0);
-      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4c3b, flatShading: true });
+      const trunkGeo = new THREE.CylinderGeometry(0.55, 1.05, 6.4, 5);
+      trunkGeo.translate(0, 3.2, 0);
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4230, flatShading: true });
       const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treePlacements.length);
 
-      // Layered low-poly pine crowns (two cones merged via InstancedMesh #2 & #3)
-      const crownGeo = new THREE.ConeGeometry(4.4, 13.5, 6);
-      crownGeo.translate(0, 10.6, 0);
+      // Mix of sculpted low-poly broadleaf icosahedron crowns + tall coastal cypress/pines!
+      const half = Math.floor(treePlacements.length * 0.55);
+      const broadGeo = new THREE.DodecahedronGeometry(4.6, 0);
+      broadGeo.scale(1.05, 1.15, 1.05);
+      broadGeo.translate(0, 9.6, 0);
+      const pineGeo = new THREE.ConeGeometry(3.8, 14.5, 6);
+      pineGeo.translate(0, 11.4, 0);
+
       const crownMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-      const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treePlacements.length);
+      const broadInst = new THREE.InstancedMesh(broadGeo, crownMat, half);
+      const pineInst = new THREE.InstancedMesh(pineGeo, crownMat, treePlacements.length - half);
 
       const dummy = new THREE.Object3D();
       const col = new THREE.Color();
-      const pinePalette = [0x2a4e2f, 0x355e34, 0x456b38, 0x5c733a, 0x7a6831];
+      const treePalette = [0x3b5424, 0x4b662c, 0x5d7833, 0x6f8537, 0x475e2b];
 
       for (let i = 0; i < treePlacements.length; i++) {
         const t = treePlacements[i];
         dummy.position.set(t.x, t.y - 0.5, t.z);
         dummy.rotation.set(0, t.rot, 0);
-        dummy.scale.set(t.scale, t.scale * (0.9 + t.tint * 0.35), t.scale);
+        dummy.scale.set(t.scale, t.scale * (0.9 + t.tint * 0.32), t.scale);
         dummy.updateMatrix();
         trunkInst.setMatrixAt(i, dummy.matrix);
-        crownInst.setMatrixAt(i, dummy.matrix);
 
-        const idx = Math.min(pinePalette.length - 1, Math.floor(t.tint * pinePalette.length));
-        col.setHex(pinePalette[idx]).convertSRGBToLinear();
-        crownInst.setColorAt(i, col);
+        const idx = Math.min(treePalette.length - 1, Math.floor(t.tint * treePalette.length));
+        col.setHex(treePalette[idx]).convertSRGBToLinear();
+
+        if (i < half) {
+          broadInst.setMatrixAt(i, dummy.matrix);
+          broadInst.setColorAt(i, col);
+        } else {
+          pineInst.setMatrixAt(i - half, dummy.matrix);
+          pineInst.setColorAt(i - half, col);
+        }
       }
 
       trunkInst.instanceMatrix.needsUpdate = true;
-      crownInst.instanceMatrix.needsUpdate = true;
-      if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+      broadInst.instanceMatrix.needsUpdate = true;
+      pineInst.instanceMatrix.needsUpdate = true;
+      if (broadInst.instanceColor) broadInst.instanceColor.needsUpdate = true;
+      if (pineInst.instanceColor) pineInst.instanceColor.needsUpdate = true;
       this.group.add(trunkInst);
-      this.group.add(crownInst);
+      this.group.add(broadInst);
+      this.group.add(pineInst);
 
       // Coastal boulders (InstancedMesh #3)
       const rockGeo = new THREE.DodecahedronGeometry(1, 0);

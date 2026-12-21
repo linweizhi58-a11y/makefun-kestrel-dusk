@@ -59,59 +59,59 @@
     }
 
     _buildMaterials() {
-      // Original KF-24 Kestrel tactical livery: deep slate-titanium, charcoal radome, burnt-coral markings
+      // Original KF-24 Kestrel sleek tactical blue-slate livery with panel-line depth & dusk highlights
       this.matHullLight = new THREE.MeshPhongMaterial({
-        color: 0x627082,
-        specular: 0x8ea0b5,
-        shininess: 48,
+        color: 0x5c6d82,
+        specular: 0xb5c6db,
+        shininess: 64,
         flatShading: true,
       });
       this.matHullMid = new THREE.MeshPhongMaterial({
-        color: 0x3b4452,
-        specular: 0x6b7a8c,
-        shininess: 42,
+        color: 0x3e4b5c,
+        specular: 0x8ea0b5,
+        shininess: 54,
         flatShading: true,
       });
       this.matHullDark = new THREE.MeshPhongMaterial({
-        color: 0x1d222b,
-        specular: 0x454e5c,
-        shininess: 35,
+        color: 0x222833,
+        specular: 0x5a6575,
+        shininess: 42,
         flatShading: true,
       });
       this.matAccentCoral = new THREE.MeshPhongMaterial({
-        color: 0xe64d2e,
-        specular: 0x995844,
-        shininess: 52,
+        color: 0xe35634,
+        specular: 0xffa885,
+        shininess: 58,
         flatShading: true,
       });
       this.matAccentAmber = new THREE.MeshPhongMaterial({
-        color: 0xf29f38,
-        specular: 0x88623a,
-        shininess: 48,
+        color: 0xf2a944,
+        specular: 0xffd79e,
+        shininess: 52,
         flatShading: true,
       });
       this.matCanopy = new THREE.MeshPhongMaterial({
-        color: 0xd99230,
-        emissive: 0x382008,
-        specular: 0xfff2cc,
-        shininess: 160,
+        color: 0xc48b3b,
+        emissive: 0x261705,
+        specular: 0xfff5db,
+        shininess: 180,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.82,
         flatShading: true,
       });
       this.matNozzle = new THREE.MeshPhongMaterial({
-        color: 0x22252c,
-        specular: 0xa68d74,
-        shininess: 78,
+        color: 0x24262c,
+        specular: 0xc9a882,
+        shininess: 88,
         flatShading: true,
       });
       this.matRubber = new THREE.MeshLambertMaterial({
-        color: 0x14161a,
+        color: 0x15171c,
         flatShading: true,
       });
       this.matStrut = new THREE.MeshPhongMaterial({
         color: 0x9aa5b3,
-        shininess: 65,
+        shininess: 68,
         flatShading: true,
       });
     }
@@ -148,25 +148,32 @@
       spineStripe.position.set(0, 0.84, 1.55);
       ext.add(spineStripe);
 
-      // 3. Center main fuselage body (wide twin-engine blended spine)
-      const midGeo = new THREE.BoxGeometry(2.35, 1.22, 6.2);
+      // 3. Sleek tapered center fuselage (octagonal blended body instead of boxy brick!)
+      const midGeo = new THREE.CylinderGeometry(1.18, 1.05, 6.4, 8);
+      midGeo.rotateX(-Math.PI / 2);
+      midGeo.scale(1.16, 0.58, 1.0);
       const mid = new THREE.Mesh(midGeo, this.matHullLight);
-      mid.position.set(0, 0.04, 1.15);
+      mid.position.set(0, 0.02, 1.2);
       mid.castShadow = true;
       ext.add(mid);
 
-      // Dorsal avionics spine fairing tapering toward tail
-      const spineGeo = new THREE.CylinderGeometry(0.55, 0.82, 5.6, 5);
+      // Sculpted dorsal avionics spine fairing tapering smoothly from canopy to nozzles
+      const spineGeo = new THREE.CylinderGeometry(0.42, 0.76, 6.2, 6);
       spineGeo.rotateX(-Math.PI / 2);
-      spineGeo.scale(1.25, 0.65, 1.0);
+      spineGeo.scale(1.15, 0.56, 1.0);
       const spine = new THREE.Mesh(spineGeo, this.matHullMid);
-      spine.position.set(0, 0.56, 1.55);
+      spine.position.set(0, 0.46, 1.65);
       ext.add(spine);
 
+      // Subtle painted panel seam line & refueling hatch detail on upper spine
+      const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 1.05), this.matHullDark);
+      hatch.position.set(0, 0.72, 0.95);
+      ext.add(hatch);
+
       // Gunmetal lower fuselage belly
-      const bellyGeo = new THREE.BoxGeometry(2.1, 0.45, 7.6);
+      const bellyGeo = new THREE.BoxGeometry(1.85, 0.36, 7.6);
       const belly = new THREE.Mesh(bellyGeo, this.matHullDark);
-      belly.position.set(0, -0.52, 0.4);
+      belly.position.set(0, -0.44, 0.45);
       ext.add(belly);
 
       // 4. Twin sculpted side air intakes with dark recessed splitter cavities
@@ -320,31 +327,32 @@
         finGroup.rotation.z = side * -0.32; // Canted outward ~18 deg
         ext.add(finGroup);
 
+        // Sleek swept twin vertical tailfins (sculpted lower-profile fighter proportions!)
         const finPts = [
-          [-1.55, 0.0],
-          [0.35, 2.48],
-          [1.42, 2.48],
-          [1.35, 0.0],
+          [-1.65, 0.0],
+          [0.25, 2.08],
+          [1.22, 2.08],
+          [1.32, 0.0],
         ];
-        const finGeo = makeSweptSurface(finPts, 0.12);
+        const finGeo = makeSweptSurface(finPts, 0.085);
         finGeo.rotateY(-Math.PI / 2);
         const finMesh = new THREE.Mesh(finGeo, this.matHullMid);
         finMesh.castShadow = true;
         finGroup.add(finMesh);
 
-        // Bold coral + amber squadron tail flash
-        const finStripe = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.56, 1.35), this.matAccentCoral);
-        finStripe.position.set(0, 2.15, 0.72);
+        // Sleek squadron tail flash
+        const finStripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 1.02), this.matAccentCoral);
+        finStripe.position.set(0, 1.78, 0.68);
         finGroup.add(finStripe);
-        const finAmber = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.22, 1.38), this.matAccentAmber);
-        finAmber.position.set(0, 1.76, 0.74);
+        const finAmber = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.14, 1.06), this.matAccentAmber);
+        finAmber.position.set(0, 1.48, 0.70);
         finGroup.add(finAmber);
 
         // Animated rudder on trailing edge
         const rudPivot = new THREE.Group();
-        rudPivot.position.set(0, 1.15, 1.38);
-        const rudMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 0.46), this.matHullDark);
-        rudMesh.position.z = 0.23;
+        rudPivot.position.set(0, 0.96, 1.28);
+        const rudMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.55, 0.4), this.matHullDark);
+        rudMesh.position.z = 0.2;
         rudPivot.add(rudMesh);
         finGroup.add(rudPivot);
         if (side < 0) this.rudderL = rudPivot;
@@ -416,16 +424,19 @@
       this.afterburnerFlames = [];
       this.afterburnerCores = [];
 
+      // Fiery golden-orange luminous outer plume + white-gold plasma inner lance
       const outerFlameMat = new THREE.MeshBasicMaterial({
-        color: 0xff5a18,
+        color: 0xff7b24,
         transparent: true,
-        opacity: 0.76,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const innerCoreMat = new THREE.MeshBasicMaterial({
-        color: 0x70d6ff,
+        color: 0xfff3c4,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       this.outerFlameMat = outerFlameMat;
@@ -433,34 +444,34 @@
 
       for (const side of [-1, 1]) {
         // Segmented exhaust nozzle petals
-        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.95, 8), this.matNozzle);
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.54, 0.98, 8), this.matNozzle);
         nozzle.rotation.x = Math.PI / 2;
-        nozzle.position.set(side * 0.68, -0.02, 6.65);
+        nozzle.position.set(side * 0.65, -0.02, 6.65);
         ext.add(nozzle);
 
         // Glowing hot interior turbine ring
         const glowRing = new THREE.Mesh(
-          new THREE.CircleGeometry(0.4, 8),
-          new THREE.MeshBasicMaterial({ color: 0xff7e2e })
+          new THREE.CircleGeometry(0.38, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffb84d })
         );
-        glowRing.position.set(side * 0.68, -0.02, 7.08);
+        glowRing.position.set(side * 0.65, -0.02, 7.09);
         ext.add(glowRing);
 
-        // Sleek tapered outer fiery orange afterburner lance (tip points backward +Z!)
-        const flameGeo = new THREE.ConeGeometry(0.36, 3.4, 7);
-        flameGeo.translate(0, 1.7, 0);
+        // Long sleek tapered fiery orange-gold afterburner flame lance
+        const flameGeo = new THREE.ConeGeometry(0.32, 5.2, 8);
+        flameGeo.translate(0, 2.6, 0);
         flameGeo.rotateX(Math.PI / 2);
         const flame = new THREE.Mesh(flameGeo, outerFlameMat);
-        flame.position.set(side * 0.68, -0.02, 7.06);
+        flame.position.set(side * 0.65, -0.02, 7.06);
         ext.add(flame);
         this.afterburnerFlames.push(flame);
 
-        // Inner bright blue-white shock-diamond lance
-        const coreGeo = new THREE.ConeGeometry(0.19, 1.9, 6);
-        coreGeo.translate(0, 0.95, 0);
+        // Incandescent white-gold core lance
+        const coreGeo = new THREE.ConeGeometry(0.16, 3.1, 7);
+        coreGeo.translate(0, 1.55, 0);
         coreGeo.rotateX(Math.PI / 2);
         const core = new THREE.Mesh(coreGeo, innerCoreMat);
-        core.position.set(side * 0.68, -0.02, 7.07);
+        core.position.set(side * 0.65, -0.02, 7.07);
         ext.add(core);
         this.afterburnerCores.push(core);
       }
@@ -553,9 +564,9 @@
         }
         geo.setIndex(indices);
         const mat = new THREE.MeshBasicMaterial({
-          color: 0xffe8d6,
+          color: 0xfff5eb,
           transparent: true,
-          opacity: 0.36,
+          opacity: 0.48,
           side: THREE.DoubleSide,
           depthWrite: false,
         });

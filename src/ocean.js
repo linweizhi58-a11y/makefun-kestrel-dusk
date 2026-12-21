@@ -54,12 +54,12 @@
 
           void main() {
             vec3 p = position;
-            // Multi-directional low-poly ocean swell
-            float w1 = sin(p.x * 0.011 + uTime * 1.15 + p.z * 0.006) * 1.35;
-            float w2 = cos(p.z * 0.015 - uTime * 0.92 + p.x * 0.004) * 0.95;
-            float w3 = sin((p.x - p.z) * 0.022 + uTime * 1.48) * 0.55;
+            // Multi-directional low-poly ocean swell creating large crisp reflective facets
+            float w1 = sin(p.x * 0.012 + uTime * 1.05 + p.z * 0.007) * 1.75;
+            float w2 = cos(p.z * 0.016 - uTime * 0.85 + p.x * 0.005) * 1.25;
+            float w3 = sin((p.x - p.z) * 0.021 + uTime * 1.32) * 0.75;
             float distFade = 1.0 - smoothstep(3200.0, 8200.0, length(p.xz));
-            p.y += (w1 + w2 + w3) * (0.35 + 0.65 * distFade);
+            p.y += (w1 + w2 + w3) * (0.4 + 0.6 * distFade);
 
             vWaveH = p.y;
             vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -87,29 +87,26 @@
             vec3 viewDir = normalize(cameraPosition - vWorldPos);
             vec3 sunDir = normalize(uSunDir);
 
-            // Base teal/navy water color varied gently by swell crest & central archipelago shoals
-            float shoal = exp(-length(vWorldPos.xz) * 0.00038) * 0.45;
-            float crest = smoothstep(-1.4, 2.1, vWaveH);
-            vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(shoal + crest * 0.35, 0.0, 1.0));
+            // Turquoise lagoon around central islands transitioning to deep twilight slate sea
+            float shoal = exp(-length(vWorldPos.xz) * 0.00042) * 0.62;
+            float crest = smoothstep(-1.8, 2.4, vWaveH);
+            vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(shoal + crest * 0.32, 0.0, 1.0));
 
             // Diffuse sunlight across triangular water facets
             float ndl = max(dot(n, sunDir), 0.0);
-            vec3 col = baseCol * (0.48 + 0.75 * ndl);
+            vec3 col = baseCol * (0.55 + 0.68 * ndl);
 
-            // Fresnel reflection of warm dusk horizon sky
-            float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-            col = mix(col, uSkyHorizon * 0.78, clamp(fresnel * 0.62, 0.0, 0.66));
+            // Luminous peach-gold Fresnel reflection of dusk sky
+            float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.5);
+            col = mix(col, uSkyHorizon * 0.92, clamp(fresnel * 0.72, 0.0, 0.76));
 
-            // Crisp golden sun-path specular sparkle across low-poly facets
+            // Bold triangular golden-cream sun-path facet shimmer (signature low-poly sea look!)
             vec3 halfVec = normalize(sunDir + viewDir);
-            float specTight = pow(max(dot(n, halfVec), 0.0), 64.0) * 1.65;
-            float specBroad = pow(max(dot(n, halfVec), 0.0), 10.0) * 0.42;
+            float specTight = pow(max(dot(n, halfVec), 0.0), 38.0) * 1.45;
+            float specBroad = pow(max(dot(n, halfVec), 0.0), 7.5) * 0.45;
             col += uSpecColor * (specTight + specBroad);
 
-            // Subtle facet crest highlight
-            col += uSpecColor * smoothstep(1.6, 2.5, vWaveH) * 0.16;
-
-            // Exponential fog seamless into horizon
+            // Exponential atmospheric haze seamless into horizon
             float dist = length(vWorldPos - cameraPosition);
             float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
             col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));

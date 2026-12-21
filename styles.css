@@ -1,13 +1,13 @@
 /* KESTREL DUSK — Clean Tactical Desktop Avionics HUD & Overlays */
 :root {
-  --glass-bg: rgba(12, 18, 28, 0.72);
-  --glass-border: rgba(142, 232, 200, 0.34);
+  --glass-bg: rgba(30, 34, 48, 0.72);
+  --glass-border: rgba(255, 226, 200, 0.24);
   --hud-green: #64ffb2;
   --hud-cyan: #5ee3ff;
-  --hud-amber: #ffbe4d;
-  --hud-coral: #ff5b45;
-  --hud-text: #f3f6fa;
-  --hud-muted: #9eb3c4;
+  --hud-amber: #ffbe42;
+  --hud-coral: #ff6b4a;
+  --hud-text: #f7f8fa;
+  --hud-muted: #c6cedb;
 }
 
 * {
@@ -303,12 +303,12 @@ html, body {
   left: 0;
   right: 0;
   height: 70%;
-  background: linear-gradient(to top, #2bbf86, #64ffb2);
+  background: linear-gradient(to top, #e09c1c, #ffd147);
   transition: background 0.12s ease;
 }
 
 .throttle-fill.ab {
-  background: linear-gradient(to top, #36cf8e 0%, #ffb347 72%, #ff5a36 100%);
+  background: linear-gradient(to top, #f0a822 0%, #ffbe33 70%, #ff6c2b 100%);
 }
 
 .throttle-val {
@@ -491,13 +491,17 @@ html, body {
 .target-tag {
   position: absolute;
   left: 20px;
-  top: -14px;
+  top: -16px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(18, 22, 34, 0.68);
+  border: 1px solid rgba(255, 200, 110, 0.42);
   white-space: nowrap;
   font-family: "Consolas", monospace;
   font-size: 11px;
   font-weight: 800;
-  color: #ffe3a8;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  color: #ffe8b0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* ==================== MENU & OVERLAY SCREENS ==================== */
