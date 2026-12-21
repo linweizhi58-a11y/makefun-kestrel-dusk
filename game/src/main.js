@@ -15,7 +15,16 @@
       this.invertPitch = false;
       this.currentSortieIndex = 0;
       this.keys = Object.create(null);
-      this.mouseSteer = { active: false, x: 0, y: 0 };
+      // Free-look camera orbit / pilot head-look state (smooth drag, X or double-click recenter)
+      this.freeLook = {
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        targetYaw: 0,
+        targetPitch: 0,
+        yaw: 0,
+        pitch: 0,
+      };
 
       this.fpsSmooth = 60;
       this.menuOrbitAngle = 0.55;
@@ -52,7 +61,8 @@
       container.appendChild(this.renderer.domElement);
 
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 18000);
+      // Near plane 0.08 prevents any cockpit bezel/sill clipping when rotating head in 3D cockpit
+      this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 18000);
 
       window.addEventListener('resize', () => {
         this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -117,6 +127,8 @@
           this.audio.toggleMute();
         } else if (code === 'KeyI') {
           this.invertPitch = !this.invertPitch;
+        } else if (code === 'KeyX') {
+          this.resetFreeLook();
         } else if (code === 'KeyR') {
           this.startSortie(this.currentSortieIndex);
         }
@@ -125,6 +137,43 @@
       window.addEventListener('keyup', (e) => {
         this.keys[e.code] = false;
       });
+
+      // Mouse-drag Free-Look (360° orbit in Chase/Cinematic; ±115° pilot head-look in 3D Cockpit!)
+      const vp = document.getElementById('viewport');
+      vp.addEventListener('mousedown', (e) => {
+        if (this.mode !== 'PLAYING') return;
+        this.audio.unlock();
+        if (e.button === 0 || e.button === 2) {
+          this.freeLook.dragging = true;
+          this.freeLook.lastX = e.clientX;
+          this.freeLook.lastY = e.clientY;
+        }
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!this.freeLook.dragging || this.mode !== 'PLAYING') return;
+        const dx = e.clientX - this.freeLook.lastX;
+        const dy = e.clientY - this.freeLook.lastY;
+        this.freeLook.lastX = e.clientX;
+        this.freeLook.lastY = e.clientY;
+
+        const modeName = KD.CAMERA_MODES[this.camModeIndex];
+        this.freeLook.targetYaw -= dx * 0.0065;
+        this.freeLook.targetPitch -= dy * 0.0055;
+
+        if (modeName === 'COCKPIT') {
+          // Safe pilot head-look bounds: look left/right over wings & down at consoles without clipping seat/canopy!
+          this.freeLook.targetYaw = KD.clamp(this.freeLook.targetYaw, -2.0, 2.0);
+          this.freeLook.targetPitch = KD.clamp(this.freeLook.targetPitch, -0.45, 0.92);
+        } else {
+          // Full 360° horizontal orbit around KF-24 + safe vertical pitch
+          this.freeLook.targetPitch = KD.clamp(this.freeLook.targetPitch, -0.58, 1.15);
+        }
+      });
+      window.addEventListener('mouseup', () => {
+        this.freeLook.dragging = false;
+      });
+      vp.addEventListener('dblclick', () => this.resetFreeLook());
+      vp.addEventListener('contextmenu', (e) => e.preventDefault());
 
       window.addEventListener('wheel', (e) => {
         if (this.mode !== 'PLAYING') return;
@@ -189,8 +238,16 @@
       this._setupMenuShowcase();
     }
 
+    resetFreeLook() {
+      this.freeLook.targetYaw = 0;
+      this.freeLook.targetPitch = 0;
+    }
+
     setCameraMode(idx) {
       this.camModeIndex = idx;
+      this.resetFreeLook();
+      this.freeLook.yaw = 0;
+      this.freeLook.pitch = 0;
       const modeName = KD.CAMERA_MODES[idx];
       const isCockpit = modeName === 'COCKPIT';
       this.cockpit.setVisible(isCockpit);
@@ -268,34 +325,46 @@
       const sx = (Math.random() - 0.5) * shakeAmp;
       const sy = (Math.random() - 0.5) * shakeAmp;
 
+      // Smoothly interpolate free-look yaw & pitch
+      this.freeLook.yaw = KD.lerp(this.freeLook.yaw, this.freeLook.targetYaw, KD.clamp(dt * 12, 0, 1));
+      this.freeLook.pitch = KD.lerp(this.freeLook.pitch, this.freeLook.targetPitch, KD.clamp(dt * 12, 0, 1));
+
       if (modeName === 'COCKPIT') {
         this.aircraft.group.updateMatrixWorld();
         const eyeLocal = this.cockpit.eyeOffset.clone();
-        eyeLocal.x += sx - st.rollInput * 0.035;
-        eyeLocal.y += sy - Math.max(0, st.gLoad - 1) * 0.015;
+        eyeLocal.x += sx - st.rollInput * 0.032;
+        eyeLocal.y += sy - Math.max(0, st.gLoad - 1) * 0.014;
         const worldEye = eyeLocal.applyMatrix4(this.aircraft.group.matrixWorld);
         this.camera.position.copy(worldEye);
-        // -13.5 deg pilot eye tilt frames wide-open horizon + collimated HUD + entire layered cockpit & pilot knees!
-        const eyeTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.235);
-        this.camera.quaternion.copy(st.quaternion).multiply(eyeTilt);
+        // Base -13.5 deg glance + smooth pilot free-look yaw/pitch (order YXZ prevents roll twist!)
+        const headQuat = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(-0.235 + this.freeLook.pitch, this.freeLook.yaw, 0, 'YXZ')
+        );
+        this.camera.quaternion.copy(st.quaternion).multiply(headQuat);
         return;
       }
 
       if (modeName === 'CINEMATIC') {
-        const sideOffset = new THREE.Vector3(11.5, 4.4, 14.5).applyQuaternion(st.quaternion);
-        const desiredPos = st.position.clone().add(sideOffset);
+        const orbitDist = 19.5;
+        const az = 0.65 + this.freeLook.yaw;
+        const el = 0.22 + this.freeLook.pitch;
+        const localOff = new THREE.Vector3(
+          Math.sin(az) * Math.cos(el) * orbitDist,
+          Math.sin(el) * orbitDist,
+          Math.cos(az) * Math.cos(el) * orbitDist
+        ).applyQuaternion(st.quaternion);
+        const desiredPos = st.position.clone().add(localOff);
         const groundH = Math.max(KD.WORLD.SEA_LEVEL, this.terrain.getHeightAt(desiredPos.x, desiredPos.z));
         desiredPos.y = Math.max(desiredPos.y, groundH + 5);
-        this.camPos.lerp(desiredPos, KD.clamp(dt * 5.5, 0, 1));
+        this.camPos.lerp(desiredPos, KD.clamp(dt * 7.5, 0, 1));
         this.camera.position.copy(this.camPos);
         this.camera.up.set(0, 1, 0);
-        const lookAhead = new THREE.Vector3(0, 0.5, -24).applyQuaternion(st.quaternion).add(st.position);
-        this.camera.lookAt(lookAhead);
+        this.camera.lookAt(st.position);
         return;
       }
 
-      // CHASE CAMERA — responsive, showcases jet banking & wings, never fights controls or clips terrain
-      const abPull = st.isAfterburner ? 2.6 : 0;
+      // CHASE CAMERA — supports full 360° mouse-drag orbit around KF-24 while staying terrain-safe!
+      const abPull = st.isAfterburner ? 2.4 : 0;
       const speedRatio = KD.clamp((st.airspeedKts - 160) / 300, 0, 1);
       const targetFov = 58 + speedRatio * 10 + (st.isAfterburner ? 3.5 : 0);
       if (Math.abs(this.camera.fov - targetFov) > 0.05) {
@@ -303,28 +372,49 @@
         this.camera.updateProjectionMatrix();
       }
 
-      // Keep camera aligned behind velocity/heading with partial roll bank so wings visibly tilt!
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(st.quaternion);
       const flatFwd = new THREE.Vector3(fwd.x, fwd.y * 0.68, fwd.z).normalize();
-      const desiredPos = st.position
-        .clone()
-        .addScaledVector(flatFwd, -(16.8 + abPull))
-        .add(new THREE.Vector3(0, 4.2, 0));
+      const isOrbiting = Math.abs(this.freeLook.yaw) > 0.01 || Math.abs(this.freeLook.pitch) > 0.01;
+      let desiredPos;
+      let targetLook;
 
-      // Prevent chase camera from ever dipping below water or hillside
+      if (isOrbiting) {
+        // 360° spherical orbit anchored around the KF-24 centerbody (inspect nose, intakes, underside, missiles!)
+        const dist = 17.5 + abPull;
+        const el = KD.clamp(0.24 + this.freeLook.pitch, -0.52, 1.15);
+        const localOrbit = new THREE.Vector3(
+          Math.sin(this.freeLook.yaw) * Math.cos(el) * dist,
+          Math.sin(el) * dist,
+          Math.cos(this.freeLook.yaw) * Math.cos(el) * dist
+        );
+        // Rotate relative to aircraft horizontal heading so orbit stays intuitive while flying
+        const hdgQuat = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          -st.headingDeg * KD.DEG_TO_RAD
+        );
+        localOrbit.applyQuaternion(hdgQuat);
+        desiredPos = st.position.clone().add(localOrbit);
+        targetLook = st.position.clone();
+      } else {
+        desiredPos = st.position
+          .clone()
+          .addScaledVector(flatFwd, -(16.8 + abPull))
+          .add(new THREE.Vector3(0, 4.2, 0));
+        targetLook = st.position.clone().addScaledVector(fwd, 48).add(new THREE.Vector3(0, 1.4, 0));
+      }
+
+      // Prevent chase/orbit camera from ever dipping below water or hillside!
       const camGround = Math.max(KD.WORLD.SEA_LEVEL, this.terrain.getHeightAt(desiredPos.x, desiredPos.z));
       if (desiredPos.y < camGround + 4.5) {
         desiredPos.y = camGround + 4.5;
       }
 
-      this.camPos.lerp(desiredPos, KD.clamp(dt * 8.5, 0, 1));
-      const targetLook = st.position.clone().addScaledVector(fwd, 48).add(new THREE.Vector3(0, 1.4, 0));
-      this.camLook.lerp(targetLook, KD.clamp(dt * 10.5, 0, 1));
+      this.camPos.lerp(desiredPos, KD.clamp(dt * (isOrbiting ? 14 : 8.5), 0, 1));
+      this.camLook.lerp(targetLook, KD.clamp(dt * (isOrbiting ? 16 : 10.5), 0, 1));
 
       this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
 
-      // Gentle Dutch-roll follow (32% of aircraft bank) gives thrilling flight feel without disorientation
-      this.camRoll = KD.lerp(this.camRoll, st.rollRad * 0.32, dt * 5.0);
+      this.camRoll = KD.lerp(this.camRoll, isOrbiting ? 0 : st.rollRad * 0.32, dt * 6.0);
       const upVec = new THREE.Vector3(Math.sin(this.camRoll), Math.cos(this.camRoll), 0);
       this.camera.up.copy(upVec);
       this.camera.lookAt(this.camLook);
@@ -479,6 +569,14 @@
             KD.CAMERA_MODES[this.camModeIndex],
             60
           );
+          this.renderer.render(this.scene, this.camera);
+        },
+        setFreeLook: (yaw, pitch) => {
+          this.freeLook.targetYaw = yaw;
+          this.freeLook.targetPitch = pitch;
+          this.freeLook.yaw = yaw;
+          this.freeLook.pitch = pitch;
+          this._updateCamera(0.016);
           this.renderer.render(this.scene, this.camera);
         },
         pauseSimulation: () => {

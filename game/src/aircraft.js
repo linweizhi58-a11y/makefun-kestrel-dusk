@@ -545,10 +545,10 @@
         lipOuter.rotation.x = 0.16;
         ext.add(lipOuter);
 
-        // Recessed pitch-black rectangular intake throat interior
+        // Recessed pitch-black rectangular intake throat interior (DoubleSide so 360° front orbit never sees through!)
         const throat = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.66, 0.62),
-          new THREE.MeshBasicMaterial({ color: 0x07090d })
+          new THREE.PlaneGeometry(0.68, 0.64),
+          new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.DoubleSide })
         );
         throat.position.set(side * 1.19, -0.14, -2.79);
         throat.rotation.y = Math.PI + side * -0.22;

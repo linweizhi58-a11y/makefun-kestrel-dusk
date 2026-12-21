@@ -150,17 +150,20 @@
 
       this._mfdTimer = 0;
       this._mfdSlot = 0;
-      this._rwrDrawn = false;
       this._clock = 0;
+      this._gearLeverAnim = 0;
+      this._flapsLeverAnim = 0;
       this.mapStaticCanvas = null;
 
       this._buildMaterials();
       this._buildCockpitTubAndSills();
+      this._buildExteriorWingVis();
       this._buildMainInstrumentShroud();
       this._buildHudCombiner();
       this._buildUpperAvionicsAndUfc();
       this._buildPrimaryMfds();
       this._buildAnalogGaugesAndAdi();
+      this._buildMovableControls();
       this._buildPilotAndHotas();
     }
 
@@ -234,56 +237,108 @@
      * sweeping gracefully backward to frame the panoramic bubble-canopy view.
      */
     _buildCockpitTubAndSills() {
-      // Solid lower floor pan & side bulkheads (zero terrain bleed-through)
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 2.35), this.matDarkGraphite);
-      floor.position.set(0, 0.14, -2.95);
+      // Solid lower floor pan, rear armored bulkhead & ejection seat backrest (360° free-look safe — zero void!)
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.14, 2.75), this.matDarkGraphite);
+      floor.position.set(0, 0.14, -2.75);
       this.group.add(floor);
 
-      // Sleek forward nosecone just visible ahead of glareshield when pitching down
-      const noseGeo = new THREE.ConeGeometry(0.56, 3.4, 6);
+      // Rear cockpit avionics bulkhead & canopy sill arch behind pilot head
+      const rearBulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.92, 0.16), this.matDarkGraphite);
+      rearBulkhead.position.set(0, 0.56, -1.32);
+      this.group.add(rearBulkhead);
+
+      const rearDeck = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.12, 0.52), this.matMidPanel);
+      rearDeck.position.set(0, 0.92, -1.52);
+      this.group.add(rearDeck);
+
+      // Rear arched canopy bow behind ejection seat (visible when checking six!)
+      const rearArch = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.048, 6, 14, Math.PI), this.matDarkGraphite);
+      rearArch.position.set(0, 0.72, -1.58);
+      rearArch.rotation.x = -0.18;
+      this.group.add(rearArch);
+
+      // Armored ejection seat backrest, side bolsters & headrest behind pilot
+      const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.84, 0.14), this.matMidPanel);
+      seatBack.position.set(0, 0.68, -1.70);
+      seatBack.rotation.x = -0.22;
+      this.group.add(seatBack);
+
+      const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.58), this.matDarkGraphite);
+      seatCushion.position.set(0, 0.24, -2.06);
+      this.group.add(seatCushion);
+
+      for (const side of [-1, 1]) {
+        const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.24), this.matDarkGraphite);
+        bolster.position.set(side * 0.30, 0.58, -1.78);
+        bolster.rotation.x = -0.22;
+        this.group.add(bolster);
+      }
+
+      const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.16), this.matDarkGraphite);
+      headrest.position.set(0, 1.12, -1.62);
+      this.group.add(headrest);
+
+      const headrestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.17), this.matCautionYellow);
+      headrestStripe.position.set(0, 1.21, -1.62);
+      this.group.add(headrestStripe);
+
+      // Sleek forward nosecone & chined fuselage visible over the nose & sides when looking around!
+      const noseGeo = new THREE.ConeGeometry(0.64, 4.2, 6);
       noseGeo.rotateX(-Math.PI / 2);
-      noseGeo.scale(1.02, 0.56, 1.0);
-      const nose = new THREE.Mesh(noseGeo, this.matMidPanel);
-      nose.position.set(0, 0.42, -5.65);
+      noseGeo.scale(1.04, 0.58, 1.0);
+      const nose = new THREE.Mesh(noseGeo, this.matSillOuter);
+      nose.position.set(0, 0.42, -5.85);
       this.group.add(nose);
+
+      // Subtle dark nose radome tip visible when looking slightly down-forward
+      const radomeTip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.6, 6), this.matDarkGraphite);
+      radomeTip.rotation.x = -Math.PI / 2;
+      radomeTip.position.set(0, 0.42, -8.55);
+      this.group.add(radomeTip);
 
       // Left & Right wrap-around canopy sills (thick faceted fighter rails extending past camera!)
       const leftConsoleTex = createSideConsoleTexture(false);
       const rightConsoleTex = createSideConsoleTexture(true);
 
       for (const side of [-1, 1]) {
-        // Outer angled fuselage sill rail catching golden dusk sunlight
-        const outerRail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 2.35), this.matSillOuter);
-        outerRail.position.set(side * 0.68, 0.64, -2.65);
-        outerRail.rotation.y = side * -0.15;
+        // Outer angled fuselage sill rail catching golden dusk sunlight (extended rearward for 360° free-look!)
+        const outerRail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 2.75), this.matSillOuter);
+        outerRail.position.set(side * 0.68, 0.64, -2.48);
+        outerRail.rotation.y = side * -0.13;
         outerRail.rotation.z = side * -0.18;
         this.group.add(outerRail);
 
         // Dark padded inner sill liner rail
-        const innerLiner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 2.28), this.matDarkGraphite);
-        innerLiner.position.set(side * 0.60, 0.60, -2.65);
-        innerLiner.rotation.y = side * -0.15;
+        const innerLiner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 2.68), this.matDarkGraphite);
+        innerLiner.position.set(side * 0.60, 0.60, -2.48);
+        innerLiner.rotation.y = side * -0.13;
         this.group.add(innerLiner);
 
-        // 18 rivets across both canopy sills combined into a single InstancedMesh (1 draw call!)
+        // 22 rivets across both canopy sills combined into a single InstancedMesh (1 draw call!)
         if (!this._rivetMatrices) this._rivetMatrices = [];
         const rDummy = new THREE.Object3D();
-        for (let r = 0; r < 9; r++) {
-          const zPos = -3.48 + r * 0.22;
-          const xShift = side * (0.55 + r * 0.032);
+        for (let r = 0; r < 11; r++) {
+          const zPos = -3.48 + r * 0.21;
+          const xShift = side * (0.55 + r * 0.026);
           rDummy.position.set(xShift, 0.70, zPos);
           rDummy.updateMatrix();
           this._rivetMatrices.push(rDummy.matrix.clone());
         }
 
-        // Angled lower cockpit side wall + textured avionics side console deck
-        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 2.25), this.matMidPanel);
-        sideWall.position.set(side * 0.62, 0.38, -2.68);
-        sideWall.rotation.y = side * -0.15;
+        // Angled lower cockpit side wall + textured avionics side console deck (extended back past seat!)
+        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.50, 2.65), this.matMidPanel);
+        sideWall.position.set(side * 0.63, 0.38, -2.50);
+        sideWall.rotation.y = side * -0.13;
         this.group.add(sideWall);
 
+        // Exterior fuselage shoulder fairing outside sill so looking down-left/down-right never sees a thin slab!
+        const outerFuselage = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 3.2), this.matSillOuter);
+        outerFuselage.position.set(side * 0.86, 0.36, -2.65);
+        outerFuselage.rotation.y = side * -0.10;
+        this.group.add(outerFuselage);
+
         const consoleDeck = new THREE.Mesh(
-          new THREE.BoxGeometry(0.32, 0.10, 1.55),
+          new THREE.BoxGeometry(0.34, 0.10, 1.85),
           new THREE.MeshPhongMaterial({
             map: side < 0 ? leftConsoleTex : rightConsoleTex,
             specular: 0x445060,
@@ -291,9 +346,9 @@
             flatShading: true,
           })
         );
-        consoleDeck.position.set(side * 0.45, 0.44, -2.62);
+        consoleDeck.position.set(side * 0.45, 0.44, -2.48);
         consoleDeck.rotation.z = side * 0.26;
-        consoleDeck.rotation.y = side * -0.14;
+        consoleDeck.rotation.y = side * -0.12;
         this.group.add(consoleDeck);
       }
 
@@ -307,6 +362,96 @@
         rivetInst.instanceMatrix.needsUpdate = true;
         this.group.add(rivetInst);
       }
+    }
+
+    /**
+     * Swept KF-24 exterior wings, coral tip bands, connected wingtip missiles & rear twin tailfins
+     * visible outside the bubble canopy when the pilot looks left, right, or checks six!
+     */
+    _buildExteriorWingVis() {
+      const wingMat = new THREE.MeshPhongMaterial({
+        color: 0x6c8098,
+        specular: 0x424d5e,
+        shininess: 24,
+        flatShading: true,
+        side: THREE.DoubleSide,
+      });
+      const finMat = new THREE.MeshPhongMaterial({
+        color: 0x3b4758,
+        specular: 0x424d5e,
+        shininess: 24,
+        flatShading: true,
+        side: THREE.DoubleSide,
+      });
+      const coralMat = new THREE.MeshLambertMaterial({ color: 0xe65532, flatShading: true });
+      const amberMat = new THREE.MeshLambertMaterial({ color: 0xf4ae44, flatShading: true });
+      const missileMat = new THREE.MeshLambertMaterial({ color: 0xe8edf2, flatShading: true });
+
+      for (const side of [-1, 1]) {
+        // Swept main wing connected cleanly from fuselage shoulder (x=±1.05) out to wingtip rail (x=±6.65)
+        const shape = new THREE.Shape();
+        shape.moveTo(side * 1.05, -2.55);
+        shape.lineTo(side * 1.95, -1.25);
+        shape.lineTo(side * 6.65, 1.35);
+        shape.lineTo(side * 6.55, 2.45);
+        shape.lineTo(side * 1.15, 2.55);
+        shape.closePath();
+
+        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false });
+        wingGeo.rotateX(Math.PI / 2);
+        const wing = new THREE.Mesh(wingGeo, wingMat);
+        wing.position.set(0, 0.34, 0);
+        this.group.add(wing);
+
+        // Tactical coral + amber wingtip stripe flush on top of wing
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.15, 1.08), coralMat);
+        stripe.position.set(side * 5.75, 0.35, 1.85);
+        stripe.rotation.y = side * -0.40;
+        this.group.add(stripe);
+
+        // Wingtip launch rail solidly attached along outer cropped wingtip (z = 0.85..2.95)
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.2), this.matBezel);
+        rail.position.set(side * 6.68, 0.32, 1.85);
+        this.group.add(rail);
+
+        // Wingtip short-range intercept missile mounted directly onto the rail
+        const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 2.25, 6), missileMat);
+        mBody.rotation.x = Math.PI / 2;
+        mBody.position.set(side * 6.82, 0.32, 1.75);
+        this.group.add(mBody);
+
+        const mNose = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.42, 6), coralMat);
+        mNose.rotation.x = -Math.PI / 2;
+        mNose.position.set(side * 6.82, 0.32, 0.42);
+        this.group.add(mNose);
+
+        // Twin canted vertical stabilizers behind the rear fuselage deck (visible when checking six!)
+        const finGroup = new THREE.Group();
+        finGroup.position.set(side * 1.12, 0.58, 3.6);
+        finGroup.rotation.z = side * -0.34;
+        const finShape = new THREE.Shape();
+        finShape.moveTo(-1.8, 0);
+        finShape.lineTo(0.2, 2.05);
+        finShape.lineTo(1.1, 2.05);
+        finShape.lineTo(1.35, 0);
+        finShape.closePath();
+        const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.08, bevelEnabled: false });
+        finGeo.rotateY(-Math.PI / 2);
+        finGroup.add(new THREE.Mesh(finGeo, finMat));
+
+        const finBand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, 0.95), coralMat);
+        finBand.position.set(0, 1.72, 0.65);
+        finGroup.add(finBand);
+        const finBand2 = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.12, 0.96), amberMat);
+        finBand2.position.set(0, 1.48, 0.66);
+        finGroup.add(finBand2);
+        this.group.add(finGroup);
+      }
+
+      // Rear dorsal fuselage spine extending back from cockpit bulkhead to twin tails
+      const rearSpine = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.58, 4.8), this.matSillOuter);
+      rearSpine.position.set(0, 0.48, 1.25);
+      this.group.add(rearSpine);
     }
 
     /**
@@ -635,40 +780,155 @@
     }
 
     /**
-     * Pilot flight-suit legs/knees & boots + left HOTAS throttle lever & right side-stick controller.
-     * Gives immediate unmistakable "real fighter pilot strapped in" presence.
+     * Movable 3D Cockpit Controls & Indicators driven by real flight state:
+     * - Left HUD post: 3-light AoA Landing Indexer (Fast Amber / On-Speed Green / Slow Red)
+     * - Right HUD post: 3D Rotating Standby Whiskey Compass Drum
+     * - Left cheek: Physical Flip-Action Landing Gear Lever & Flaps Toggle Switch
+     * - Side console live status LEDs (Afterburner / Airbrake / Radar Lock)
+     */
+    _buildMovableControls() {
+      // 1. Live 3-Lamp AoA Landing Indexer on Left HUD Combiner Post
+      const aoaBox = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.095, 0.028), this.matBezel);
+      aoaBox.position.set(-0.185, 1.06, -3.22);
+      this.group.add(aoaBox);
+
+      this.aoaLamps = {
+        fast: new THREE.MeshBasicMaterial({ color: 0x262014 }),
+        onSpeed: new THREE.MeshBasicMaterial({ color: 0x12261a }),
+        slow: new THREE.MeshBasicMaterial({ color: 0x2a1414 }),
+      };
+      const mkAoa = (y, mat) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.018), mat);
+        m.position.set(-0.185, y, -3.204);
+        this.group.add(m);
+      };
+      mkAoa(1.092, this.aoaLamps.fast);
+      mkAoa(1.060, this.aoaLamps.onSpeed);
+      mkAoa(1.028, this.aoaLamps.slow);
+
+      // 2. Physical 3D Rotating Standby Compass Drum on Right HUD Post
+      const compFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.044, 10), this.matBezel);
+      compFrame.position.set(0.185, 1.05, -3.22);
+      this.group.add(compFrame);
+
+      const compCanvas = document.createElement('canvas');
+      compCanvas.width = 256;
+      compCanvas.height = 48;
+      const cCtx = compCanvas.getContext('2d');
+      cCtx.fillStyle = '#12161d';
+      cCtx.fillRect(0, 0, 256, 48);
+      cCtx.fillStyle = '#f2f6fa';
+      cCtx.font = 'bold 22px Consolas, monospace';
+      cCtx.textAlign = 'center';
+      const marks = ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33'];
+      for (let i = 0; i < marks.length; i++) {
+        cCtx.fillText(marks[i], (i / marks.length) * 256 + 10, 32);
+      }
+      const compTex = new THREE.CanvasTexture(compCanvas);
+      compTex.encoding = THREE.sRGBEncoding;
+      compTex.wrapS = THREE.RepeatWrapping;
+
+      this.compassDrum = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.024, 0.024, 0.028, 12, 1, true),
+        new THREE.MeshBasicMaterial({ map: compTex })
+      );
+      this.compassDrum.position.set(0.185, 1.05, -3.22);
+      this.group.add(this.compassDrum);
+
+      // 3. Movable 3D Landing Gear Lever (flips UP/DOWN when pressing G!)
+      this.gearLeverPivot = new THREE.Group();
+      this.gearLeverPivot.position.set(-0.375, 0.62, -3.19);
+      this.group.add(this.gearLeverPivot);
+
+      const gShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.075, 6), this.matRivet);
+      gShaft.rotation.x = Math.PI / 2;
+      gShaft.position.z = 0.036;
+      this.gearLeverPivot.add(gShaft);
+
+      this.gearKnobMat = new THREE.MeshBasicMaterial({ color: 0x3b4450 });
+      const gKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 8), this.gearKnobMat);
+      gKnob.rotation.z = Math.PI / 2;
+      gKnob.position.z = 0.074;
+      this.gearLeverPivot.add(gKnob);
+
+      // 4. Movable 3D Flaps Toggle Switch (flips UP/DOWN when pressing F!)
+      this.flapsLeverPivot = new THREE.Group();
+      this.flapsLeverPivot.position.set(-0.395, 0.54, -3.17);
+      this.group.add(this.flapsLeverPivot);
+
+      const fShaft = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.010, 0.058), this.matLightBevel);
+      fShaft.position.z = 0.028;
+      this.flapsLeverPivot.add(fShaft);
+
+      this.flapsKnobMat = new THREE.MeshBasicMaterial({ color: 0x3b4450 });
+      const fTip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.016), this.flapsKnobMat);
+      fTip.position.z = 0.056;
+      this.flapsLeverPivot.add(fTip);
+
+      // 5. Dynamic Side-Console Status Annunciator LEDs (Afterburner / Airbrake / Radar Lock)
+      this.consoleLeds = {
+        ab: new THREE.MeshBasicMaterial({ color: 0x2a1c14 }),
+        brake: new THREE.MeshBasicMaterial({ color: 0x262014 }),
+        lock: new THREE.MeshBasicMaterial({ color: 0x14261c }),
+      };
+      const addLed = (x, y, z, mat) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.012, 0.026), mat);
+        m.position.set(x, y, z);
+        this.group.add(m);
+      };
+      addLed(-0.42, 0.51, -2.56, this.consoleLeds.ab);
+      addLed(-0.42, 0.51, -2.48, this.consoleLeds.brake);
+      addLed(0.42, 0.50, -2.52, this.consoleLeds.lock);
+    }
+
+    /**
+     * Pilot flight-suit legs/knees, animated rudder pedals & boots,
+     * left HOTAS throttle lever & right side-stick controller.
      */
     _buildPilotAndHotas() {
-      // Pilot legs & knees in olive-drab flight suit framing lower center console cleanly
+      this.bootL = null;
+      this.bootR = null;
+      this.pedalL = null;
+      this.pedalR = null;
+
       for (const side of [-1, 1]) {
         const legGroup = new THREE.Group();
         legGroup.position.set(side * 0.21, 0.28, -2.48);
         this.group.add(legGroup);
 
-        // Thigh / knee section in olive-drab flight suit (low-poly faceted cylinder)
         const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.115, 0.68, 7), this.matFlightSuit);
         thigh.rotation.x = Math.PI / 2 - 0.18;
         thigh.rotation.z = side * 0.06;
         thigh.position.set(0, 0.07, 0.06);
         legGroup.add(thigh);
 
-        // Dark harness leg strap & kneeboard pocket detail
         const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.104, 0.055, 7), this.matFlightSuitShade);
         strap.rotation.x = Math.PI / 2 - 0.18;
         strap.position.set(0, 0.085, -0.02);
         legGroup.add(strap);
 
-        // Shin sloping down toward rudder pedal bay
         const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.086, 0.48, 7), this.matFlightSuitShade);
         shin.rotation.x = Math.PI / 2 + 0.26;
         shin.position.set(side * 0.012, 0.09, -0.35);
         legGroup.add(shin);
 
-        // Dark tactical flight boot toe resting near rudder pedal
         const boot = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.15, 0.23), this.matBoot);
         boot.position.set(side * 0.015, 0.15, -0.58);
         boot.rotation.x = 0.24;
         legGroup.add(boot);
+
+        const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.025), this.matLightBevel);
+        pedal.position.set(side * 0.015, 0.16, -0.71);
+        pedal.rotation.x = 0.22;
+        legGroup.add(pedal);
+
+        if (side < 0) {
+          this.bootL = boot;
+          this.pedalL = pedal;
+        } else {
+          this.bootR = boot;
+          this.pedalR = pedal;
+        }
       }
 
       // Left-hand sliding HOTAS Throttle Quadrant on left side console
@@ -718,10 +978,49 @@
       if (!this.group.visible) return;
       this._clock += dt;
 
-      // Animate HOTAS side-stick & sliding throttle grip
-      this.stickPivot.rotation.x = KD.lerp(this.stickPivot.rotation.x, -state.pitchInput * 0.24, dt * 14);
-      this.stickPivot.rotation.z = KD.lerp(this.stickPivot.rotation.z, -state.rollInput * 0.28, dt * 14);
+      // Animate HOTAS side-stick, sliding throttle grip, rudder pedals & physical gear/flaps levers!
+      this.stickPivot.rotation.x = KD.lerp(this.stickPivot.rotation.x, -state.pitchInput * 0.28, dt * 14);
+      this.stickPivot.rotation.z = KD.lerp(this.stickPivot.rotation.z, -state.rollInput * 0.32, dt * 14);
       this.throttleGrip.position.z = 0.11 - state.throttle * 0.22;
+
+      const pedalShift = state.yawInput * 0.045;
+      if (this.bootL && this.bootR) {
+        this.bootL.position.z = KD.lerp(this.bootL.position.z, -0.58 - pedalShift, dt * 12);
+        this.bootR.position.z = KD.lerp(this.bootR.position.z, -0.58 + pedalShift, dt * 12);
+        this.pedalL.position.z = this.bootL.position.z - 0.13;
+        this.pedalR.position.z = this.bootR.position.z - 0.13;
+      }
+
+      if (this.compassDrum) {
+        this.compassDrum.rotation.y = state.headingDeg * KD.DEG_TO_RAD;
+      }
+
+      this._gearLeverAnim = KD.lerp(this._gearLeverAnim, state.gear ? 1 : 0, dt * 9);
+      this._flapsLeverAnim = KD.lerp(this._flapsLeverAnim, state.flaps ? 1 : 0, dt * 10);
+      if (this.gearLeverPivot) {
+        this.gearLeverPivot.rotation.x = KD.lerp(-0.42, 0.42, this._gearLeverAnim);
+        this.gearKnobMat.color.setHex(state.gear ? 0x4eff9c : 0x3f4957);
+      }
+      if (this.flapsLeverPivot) {
+        this.flapsLeverPivot.rotation.x = KD.lerp(-0.45, 0.45, this._flapsLeverAnim);
+        this.flapsKnobMat.color.setHex(state.flaps ? 0x5ee3ff : 0x3f4957);
+      }
+
+      if (this.aoaLamps) {
+        const isSlow = state.isStalling || state.aoaDeg > 11;
+        const isOnSpeed = !isSlow && state.aoaDeg >= 5 && state.aoaDeg <= 11;
+        const isFast = !isSlow && !isOnSpeed;
+        this.aoaLamps.fast.color.setHex(isFast ? 0xffbe42 : 0x262014);
+        this.aoaLamps.onSpeed.color.setHex(isOnSpeed ? 0x4dff98 : 0x12261a);
+        this.aoaLamps.slow.color.setHex(isSlow ? 0xff4538 : 0x2a1414);
+      }
+
+      if (this.consoleLeds) {
+        this.consoleLeds.ab.color.setHex(state.isAfterburner ? 0xff7b29 : 0x2a1c14);
+        this.consoleLeds.brake.color.setHex(state.brakes ? 0xffd24d : 0x262014);
+        const locked = missionState && missionState.lockProgress >= 0.85;
+        this.consoleLeds.lock.color.setHex(locked ? 0x5effa8 : 0x14261c);
+      }
 
       // Update physical 3D glareshield warning lamps
       const blink = Math.sin(this._clock * 12) > 0;
@@ -853,29 +1152,44 @@
     }
 
     _renderRwrAndDed(state, missionState) {
-      // Static green RWR circle on left cheek (draw once!)
-      if (!this._rwrDrawn) {
-        this._rwrDrawn = true;
-        const rCtx = this.rwrCtx;
-        rCtx.fillStyle = '#06150f';
-        rCtx.fillRect(0, 0, 128, 128);
-        rCtx.strokeStyle = 'rgba(84, 255, 160, 0.55)';
-        rCtx.lineWidth = 2;
-        for (const rad of [20, 40, 58]) {
-          rCtx.beginPath();
-          rCtx.arc(64, 64, rad, 0, Math.PI * 2);
-          rCtx.stroke();
-        }
+      // Dynamic green RWR threat scope showing live directional bearing blips to drones & active waypoint!
+      const rCtx = this.rwrCtx;
+      rCtx.fillStyle = '#06150f';
+      rCtx.fillRect(0, 0, 128, 128);
+      rCtx.strokeStyle = 'rgba(84, 255, 160, 0.45)';
+      rCtx.lineWidth = 1.8;
+      for (const rad of [20, 40, 58]) {
         rCtx.beginPath();
-        rCtx.moveTo(6, 64);
-        rCtx.lineTo(122, 64);
-        rCtx.moveTo(64, 6);
-        rCtx.lineTo(64, 122);
+        rCtx.arc(64, 64, rad, 0, Math.PI * 2);
         rCtx.stroke();
-        rCtx.fillStyle = '#62ffaa';
-        rCtx.fillRect(61, 61, 6, 6);
-        this.rwrTex.needsUpdate = true;
       }
+      rCtx.beginPath();
+      rCtx.moveTo(6, 64);
+      rCtx.lineTo(122, 64);
+      rCtx.moveTo(64, 6);
+      rCtx.lineTo(64, 122);
+      rCtx.stroke();
+
+      if (missionState && missionState.radarContacts) {
+        const hdgRad = state.headingDeg * KD.DEG_TO_RAD;
+        const sinH = Math.sin(hdgRad), cosH = Math.cos(hdgRad);
+        for (const c of missionState.radarContacts) {
+          if (!c.active && c.type !== 'drone') continue;
+          const dx = c.x - state.position.x;
+          const dz = c.z - state.position.z;
+          const fwd = dx * sinH - dz * cosH;
+          const right = dx * cosH + dz * sinH;
+          const ang = Math.atan2(right, fwd);
+          const dist = Math.min(50, (Math.hypot(dx, dz) / 2400) * 52 + 12);
+          rCtx.fillStyle = c.type === 'drone' ? '#ff5c4a' : '#ffd84d';
+          rCtx.beginPath();
+          rCtx.arc(64 + Math.sin(ang) * dist, 64 - Math.cos(ang) * dist, 4.2, 0, Math.PI * 2);
+          rCtx.fill();
+        }
+      }
+      rCtx.fillStyle = '#62ffaa';
+      rCtx.fillRect(61, 61, 6, 6);
+      this.rwrTex.needsUpdate = true;
 
       // Right cheek green DED status lines
       const dCtx = this.dedCtx;
