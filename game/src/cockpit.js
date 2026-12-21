@@ -265,13 +265,15 @@
         innerLiner.rotation.y = side * -0.15;
         this.group.add(innerLiner);
 
-        // Rivet/bolt detail studs along the canopy sill rail
+        // 18 rivets across both canopy sills combined into a single InstancedMesh (1 draw call!)
+        if (!this._rivetMatrices) this._rivetMatrices = [];
+        const rDummy = new THREE.Object3D();
         for (let r = 0; r < 9; r++) {
           const zPos = -3.48 + r * 0.22;
           const xShift = side * (0.55 + r * 0.032);
-          const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.015, 6), this.matRivet);
-          stud.position.set(xShift, 0.70, zPos);
-          this.group.add(stud);
+          rDummy.position.set(xShift, 0.70, zPos);
+          rDummy.updateMatrix();
+          this._rivetMatrices.push(rDummy.matrix.clone());
         }
 
         // Angled lower cockpit side wall + textured avionics side console deck
@@ -295,14 +297,16 @@
         this.group.add(consoleDeck);
       }
 
-      // Warm dusk bounce light + emerald avionics glow inside cockpit
-      this.warmLight = new THREE.PointLight(0xffb87a, 0.75, 3.2);
-      this.warmLight.position.set(-0.35, 1.35, -3.25);
-      this.group.add(this.warmLight);
-
-      this.avionicsLight = new THREE.PointLight(0x4dff9e, 0.45, 2.2);
-      this.avionicsLight.position.set(0, 0.72, -3.02);
-      this.group.add(this.avionicsLight);
+      if (this._rivetMatrices && this._rivetMatrices.length > 0) {
+        const rivetInst = new THREE.InstancedMesh(
+          new THREE.CylinderGeometry(0.011, 0.011, 0.015, 6),
+          this.matRivet,
+          this._rivetMatrices.length
+        );
+        this._rivetMatrices.forEach((m, idx) => rivetInst.setMatrixAt(idx, m));
+        rivetInst.instanceMatrix.needsUpdate = true;
+        this.group.add(rivetInst);
+      }
     }
 
     /**
@@ -512,25 +516,32 @@
         const bezel = new THREE.Mesh(new THREE.BoxGeometry(size + 0.042, size + 0.042, 0.042), this.matBezel);
         holder.add(bezel);
 
-        // 4 tactile OSB buttons along each of the 4 bezel sides
+        // 4 tactile OSB button bars combined into 1 InstancedMesh per MFD (1 draw call instead of 16!)
+        const btnInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.012, 0.016), btnMat, 16);
+        const bDummy = new THREE.Object3D();
+        let bi = 0;
         for (let b = -1.5; b <= 1.5; b += 1) {
           const offset = b * size * 0.21;
-          const btnTop = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.011, 0.016), btnMat);
-          btnTop.position.set(offset, size * 0.5 + 0.013, 0.022);
-          holder.add(btnTop);
+          bDummy.rotation.set(0, 0, 0);
+          bDummy.position.set(offset, size * 0.5 + 0.013, 0.022);
+          bDummy.updateMatrix();
+          btnInst.setMatrixAt(bi++, bDummy.matrix);
 
-          const btnBot = btnTop.clone();
-          btnBot.position.y = -size * 0.5 - 0.013;
-          holder.add(btnBot);
+          bDummy.position.set(offset, -size * 0.5 - 0.013, 0.022);
+          bDummy.updateMatrix();
+          btnInst.setMatrixAt(bi++, bDummy.matrix);
 
-          const btnL = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.018, 0.016), btnMat);
-          btnL.position.set(-size * 0.5 - 0.013, offset, 0.022);
-          holder.add(btnL);
+          bDummy.rotation.set(0, 0, Math.PI / 2);
+          bDummy.position.set(-size * 0.5 - 0.013, offset, 0.022);
+          bDummy.updateMatrix();
+          btnInst.setMatrixAt(bi++, bDummy.matrix);
 
-          const btnR = btnL.clone();
-          btnR.position.x = size * 0.5 + 0.013;
-          holder.add(btnR);
+          bDummy.position.set(size * 0.5 + 0.013, offset, 0.022);
+          bDummy.updateMatrix();
+          btnInst.setMatrixAt(bi++, bDummy.matrix);
         }
+        btnInst.instanceMatrix.needsUpdate = true;
+        holder.add(btnInst);
 
         const canvas = document.createElement('canvas');
         canvas.width = 256;
@@ -727,7 +738,7 @@
       // Stagger live instrument canvas uploads across 3 slots (smooth + zero frame-time spikes!)
       const forceAll = this._mfdTimer >= 0.9;
       this._mfdTimer += dt;
-      if (forceAll || this._mfdTimer >= 0.025) {
+      if (forceAll || this._mfdTimer >= 0.045) {
         this._mfdTimer = 0;
         const slot = this._mfdSlot;
         this._mfdSlot = (this._mfdSlot + 1) % 3;
